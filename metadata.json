@@ -1,0 +1,6 @@
+{
+  "name": "GoodWeather VN",
+  "description": "Ứng dụng thời tiết và chất lượng không khí Việt Nam với giao diện hình ảnh nghệ thuật theo thời tiết thực tế.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
