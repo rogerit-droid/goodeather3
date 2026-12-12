@@ -20,8 +20,8 @@ type MapViewMode = 'admin' | 'satellite' | 'terrain' | 'rain' | 'temp';
 const GIBS_SATELLITE_SNAPSHOT =
   'https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi' +
   '?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap' +
-  '&LAYERS=VIIRS_SNPP_CorrectedReflectance_TrueColor&STYLES=&FORMAT=image/jpeg' +
-  '&CRS=EPSG:4326&BBOX=4,100,25,120&WIDTH=700&HEIGHT=1200';
+  '&LAYERS=BlueMarble_ShadedRelief_Bathymetry&STYLES=&FORMAT=image/jpeg' +
+  '&CRS=EPSG:4326&BBOX=8.4,102.15,23.45,111.95&WIDTH=700&HEIGHT=1200';
 
 const ELEVATION_BY_ID = new Map(VIETNAM_34_PROVINCES.map((p) => [p.id, p.elevationM]));
 
@@ -149,7 +149,7 @@ export const InteractiveWeatherMap: React.FC<InteractiveWeatherMapProps> = ({
   const legend: { color: string; label: string }[] = (() => {
     if (viewMode === 'satellite') {
       return [
-        { color: '#0a1b2e', label: lang === 'vi' ? 'Ảnh NASA GIBS (VIIRS)' : 'NASA GIBS imagery (VIIRS)' },
+        { color: '#1b3a2f', label: lang === 'vi' ? 'Ảnh NASA Blue Marble' : 'NASA Blue Marble imagery' },
         { color: '#ffffff', label: lang === 'vi' ? 'Ranh giới 34 tỉnh/TP' : '34-province boundary' },
         { color: '#fbbf24', label: lang === 'vi' ? 'Tỉnh đang chọn' : 'Selected province' }
       ];
@@ -335,7 +335,7 @@ export const InteractiveWeatherMap: React.FC<InteractiveWeatherMapProps> = ({
                   preserveAspectRatio="xMidYMid slice"
                   opacity="0.92"
                 />
-                <rect width="700" height="1200" fill="#07131f" opacity="0.22" />
+                <rect width="700" height="1200" fill="#07131f" opacity="0.16" />
               </>
             )}
 
@@ -653,8 +653,8 @@ export const InteractiveWeatherMap: React.FC<InteractiveWeatherMapProps> = ({
       <div className="border-t border-slate-200 bg-slate-50 px-4 py-2 text-xs text-slate-600 flex flex-wrap items-center justify-between gap-2">
         <span>
           {lang === 'vi'
-            ? '34 đơn vị hành chính cấp tỉnh (tích hợp Hoàng Sa & Trường Sa) · ảnh nền vệ tinh NASA GIBS (public domain)'
-            : '34 provincial administrative units (incl. Paracel & Spratly) · NASA GIBS satellite backdrop (public domain)'}
+            ? '34 đơn vị hành chính cấp tỉnh (tích hợp Hoàng Sa & Trường Sa) · nền ảnh vệ tinh NASA GIBS / Blue Marble (public domain)'
+            : '34 provincial administrative units (incl. Paracel & Spratly) · NASA GIBS / Blue Marble satellite backdrop (public domain)'}
         </span>
         <span className="font-semibold text-slate-800">
           {lang === 'vi' ? 'Bản quyền thiết kế đồ họa: Roger Chen' : 'Graphic design: Roger Chen'}

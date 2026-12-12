@@ -28,7 +28,7 @@ GoodEather is a bilingual (Vietnamese-first / English) weather **lookup and link
 - **OpenStreetMap / Nominatim** — geocoding and road-distance lookups where available.
 - **Windy** — outbound link only; the app does not embed a Windy iframe, scrape its data, or present it as an official warning.
 - **GDACS / USGS** — public-domain hazard notifications for the Vietnam / East Sea window are fetched server-side and displayed with source attribution, a link to the original report, and an explicit “not an official warning” disclaimer. GoodEather never rewrites them into its own warnings or risk levels.
-- **NASA EOSDIS GIBS** — public-domain satellite (VIIRS true colour) and ASTER relief imagery used as optional base layers and as the satellite backdrop of the 34-province vector map.
+- **NASA EOSDIS GIBS** — public-domain Blue Marble (satellite-derived global mosaic) and ASTER relief imagery used as optional base layers and as the satellite backdrop of the 34-province vector map.
 - Official bulletins are not ingested. The app does not scrape, summarize, or re-display them.
 
 ## Firebase Authentication setup

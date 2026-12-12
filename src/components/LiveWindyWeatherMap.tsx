@@ -156,6 +156,32 @@ export const LiveWindyWeatherMap: React.FC<LiveWindyWeatherMapProps> = ({
   const [showWindField, setShowWindField] = useState(true);
   const [radarTimestampLabel, setRadarTimestampLabel] = useState<string | null>(null);
 
+  const metricLegend: { color: string; label: string }[] =
+    provinceMetric === 'rain'
+      ? [
+          { color: '#bfdbfe', label: '< 1 mm' },
+          { color: '#38bdf8', label: '1–10 mm' },
+          { color: '#2563eb', label: '10–25 mm' },
+          { color: '#7c3aed', label: '25–50 mm' },
+          { color: '#b91c1c', label: '> 50 mm' }
+        ]
+      : provinceMetric === 'wind'
+      ? [
+          { color: '#a5f3fc', label: '< 12 km/h' },
+          { color: '#0891b2', label: '12–25 km/h' },
+          { color: '#2563eb', label: '25–38 km/h' },
+          { color: '#ea580c', label: '38–50 km/h' },
+          { color: '#b91c1c', label: '> 50 km/h' }
+        ]
+      : [
+          { color: '#1d4ed8', label: '< 14°C' },
+          { color: '#0284c7', label: '14–20°C' },
+          { color: '#10b981', label: '20–26°C' },
+          { color: '#f59e0b', label: '26–31°C' },
+          { color: '#f97316', label: '31–35°C' },
+          { color: '#dc2626', label: '≥ 35°C' }
+        ];
+
   // Initialize Leaflet map once
   useEffect(() => {
     if (!mapContainerRef.current || mapInstanceRef.current) return;
@@ -201,12 +227,14 @@ export const LiveWindyWeatherMap: React.FC<LiveWindyWeatherMapProps> = ({
 
     let layer: L.TileLayer;
     if (baseStyle === 'satellite') {
+      // Blue Marble is a satellite-derived global mosaic: stable, colourful, and always available.
+      // VIIRS true-colour needs a daylight pass, so "latest" often renders near-black over Vietnam.
       layer = L.tileLayer.wms(GIBS_WMS_URL, {
-        layers: 'VIIRS_SNPP_CorrectedReflectance_TrueColor',
+        layers: 'BlueMarble_ShadedRelief_Bathymetry',
         format: 'image/jpeg',
         transparent: false,
         version: '1.1.1',
-        attribution: 'Imagery: NASA EOSDIS GIBS / VIIRS (public domain)'
+        attribution: 'Imagery: NASA EOSDIS GIBS / Blue Marble (public domain)'
       });
     } else if (baseStyle === 'terrain') {
       layer = L.tileLayer.wms(GIBS_WMS_URL, {
@@ -317,6 +345,9 @@ export const LiveWindyWeatherMap: React.FC<LiveWindyWeatherMapProps> = ({
         onSelectProvince(prov);
       });
 
+      const metricValue =
+        provinceMetric === 'rain' ? `${rain24h}mm` : provinceMetric === 'wind' ? `${windKmh}` : `${temp}°`;
+
       const badgeHtml = `
         <div style="
           display:inline-flex;
@@ -335,7 +366,7 @@ export const LiveWindyWeatherMap: React.FC<LiveWindyWeatherMapProps> = ({
           cursor:pointer;
         ">
           <span>${prov.shortName}</span>
-          <span style="font-family:monospace;color:${isSelected ? '#dbeafe' : '#2563eb'};">${temp}°</span>
+          <span style="font-family:monospace;color:${isSelected ? '#dbeafe' : '#2563eb'};">${metricValue}</span>
         </div>
       `;
 
@@ -546,19 +577,13 @@ export const LiveWindyWeatherMap: React.FC<LiveWindyWeatherMapProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-2 text-[10px] font-medium text-slate-500">
-            <span className="flex items-center gap-1">
-              <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: '#0284c7' }} />
-              {isEn ? 'low' : 'thấp'}
-            </span>
-            <span className="flex items-center gap-1">
-              <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: '#f59e0b' }} />
-              {isEn ? 'moderate' : 'trung bình'}
-            </span>
-            <span className="flex items-center gap-1">
-              <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: '#dc2626' }} />
-              {isEn ? 'high' : 'cao'}
-            </span>
+          <div className="flex flex-wrap items-center gap-2 text-[10px] font-medium text-slate-500">
+            {metricLegend.map((item) => (
+              <span key={`${item.color}-${item.label}`} className="flex items-center gap-1">
+                <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: item.color }} />
+                {item.label}
+              </span>
+            ))}
             <span className="hidden sm:inline text-slate-400">·</span>
             <span className="hidden sm:inline">
               {isEn ? 'Reference model values, not warnings' : 'Giá trị mô hình tham khảo, không phải cảnh báo'}
