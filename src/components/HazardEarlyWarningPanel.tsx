@@ -11,6 +11,7 @@ import {
   Mountain,
   RefreshCw,
   ShieldAlert,
+  Snowflake,
   Sun,
   Thermometer,
   Waves,
@@ -115,6 +116,8 @@ function indicatorIcon(kind: HazardKind) {
       return Thermometer;
     case 'dry':
       return Flame;
+    case 'cold':
+      return Snowflake;
     default:
       return AlertTriangle;
   }
@@ -393,6 +396,8 @@ export const HazardEarlyWarningPanel: React.FC<HazardEarlyWarningPanelProps> = (
                               ? isEn ? 'Strong gusts' : 'Gió giật mạnh'
                               : indicator.kind === 'heat'
                               ? isEn ? 'Heat' : 'Nắng nóng'
+                              : indicator.kind === 'cold'
+                              ? isEn ? 'Cold surge' : 'Không khí lạnh'
                               : isEn ? 'Dry / fire weather' : 'Khô hạn / cháy rừng';
                           return (
                             <span

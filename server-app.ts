@@ -672,6 +672,15 @@ app.get(['/api/weather/hazards', '/api/weather/early-warnings'], async (req, res
         }
 
         const minTemp = tmin.length ? Math.min(...tmin.slice(0, 3)) : null;
+        if (minTemp !== null) {
+          const coldHigh = point.lat >= 20 ? 10 : point.lat >= 16 ? 12 : 15;
+          const coldWatch = point.lat >= 20 ? 15 : point.lat >= 16 ? 16 : 18;
+          if (minTemp <= coldHigh) {
+            indicators.push({ kind: 'cold', level: 'high', value: Math.round(minTemp), unit: '°C', date: nextThree[0] });
+          } else if (minTemp <= coldWatch) {
+            indicators.push({ kind: 'cold', level: 'watch', value: Math.round(minTemp), unit: '°C', date: nextThree[0] });
+          }
+        }
 
         outlook.push({
           ...point,
