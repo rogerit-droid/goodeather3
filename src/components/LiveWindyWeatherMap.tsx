@@ -7,10 +7,19 @@ import {
   MapPin,
   ExternalLink,
   Layers,
-  Radio
+  Radio,
+  Satellite,
+  Mountain,
+  Map as MapIcon,
+  Thermometer
 } from 'lucide-react';
 import { VIETNAM_34_PROVINCES, Province34 } from '../data/provinces34';
 import { DayForecast, StationForecast, Language } from '../types';
+
+const GIBS_WMS_URL = 'https://gibs.earthdata.nasa.gov/wms/epsg3857/best/wms.cgi';
+
+type BaseStyle = 'satellite' | 'terrain' | 'clean' | 'streets';
+type ProvinceMetric = 'temp' | 'rain' | 'wind';
 
 export interface ProvinceLiveItem {
   tempC: number | null;
@@ -100,6 +109,29 @@ function getProvinceBadgeTelemetry(
   };
 }
 
+function metricColor(metric: ProvinceMetric, temp: number, rain: number, wind: number): string {
+  if (metric === 'rain') {
+    if (rain > 50) return '#b91c1c';
+    if (rain > 25) return '#7c3aed';
+    if (rain > 10) return '#2563eb';
+    if (rain > 1) return '#38bdf8';
+    return '#bfdbfe';
+  }
+  if (metric === 'wind') {
+    if (wind > 50) return '#b91c1c';
+    if (wind > 38) return '#ea580c';
+    if (wind > 25) return '#2563eb';
+    if (wind > 12) return '#0891b2';
+    return '#a5f3fc';
+  }
+  if (temp >= 35) return '#dc2626';
+  if (temp >= 31) return '#f97316';
+  if (temp >= 26) return '#f59e0b';
+  if (temp >= 20) return '#10b981';
+  if (temp >= 14) return '#0284c7';
+  return '#1d4ed8';
+}
+
 export const LiveWindyWeatherMap: React.FC<LiveWindyWeatherMapProps> = ({
   forecast,
   selectedProvince,
@@ -117,7 +149,8 @@ export const LiveWindyWeatherMap: React.FC<LiveWindyWeatherMapProps> = ({
   const provincesGroupRef = useRef<L.LayerGroup | null>(null);
   const windGridGroupRef = useRef<L.LayerGroup | null>(null);
 
-  const [baseStyle, setBaseStyle] = useState<'clean' | 'osm'>('clean');
+  const [baseStyle, setBaseStyle] = useState<BaseStyle>('satellite');
+  const [provinceMetric, setProvinceMetric] = useState<ProvinceMetric>('temp');
   const [showProvinces, setShowProvinces] = useState(true);
   const [showRadar, setShowRadar] = useState(true);
   const [showWindField, setShowWindField] = useState(true);
@@ -156,30 +189,49 @@ export const LiveWindyWeatherMap: React.FC<LiveWindyWeatherMapProps> = ({
     };
   }, []);
 
-  // Switch free base map tiles (Carto Positron Clean vs OpenStreetMap Standard)
+  // Base map: real NASA GIBS imagery (public domain) + clean/street map fallbacks.
   useEffect(() => {
     const map = mapInstanceRef.current;
     if (!map) return;
 
     if (baseLayerRef.current) {
       map.removeLayer(baseLayerRef.current);
+      baseLayerRef.current = null;
     }
 
-    const url =
-      baseStyle === 'clean'
-        ? 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png'
-        : 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+    let layer: L.TileLayer;
+    if (baseStyle === 'satellite') {
+      layer = L.tileLayer.wms(GIBS_WMS_URL, {
+        layers: 'VIIRS_SNPP_CorrectedReflectance_TrueColor',
+        format: 'image/jpeg',
+        transparent: false,
+        version: '1.1.1',
+        attribution: 'Imagery: NASA EOSDIS GIBS / VIIRS (public domain)'
+      });
+    } else if (baseStyle === 'terrain') {
+      layer = L.tileLayer.wms(GIBS_WMS_URL, {
+        layers: 'ASTER_GDEM_Greyscale_Shaded_Relief',
+        format: 'image/jpeg',
+        transparent: false,
+        version: '1.1.1',
+        attribution: 'Relief: NASA EOSDIS GIBS / ASTER GDEM (public domain)'
+      });
+    } else if (baseStyle === 'streets') {
+      layer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; OpenStreetMap contributors'
+      });
+    } else {
+      layer = L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+        subdomains: 'abcd',
+        maxZoom: 19,
+        attribution: '&copy; OpenStreetMap &copy; CARTO'
+      });
+    }
 
-    const attr =
-      baseStyle === 'clean'
-        ? '&copy; OpenStreetMap &copy; CARTO'
-        : '&copy; OpenStreetMap contributors';
-
-    baseLayerRef.current = L.tileLayer(url, {
-      attribution: attr,
-      maxZoom: 19
-    }).addTo(map);
-    baseLayerRef.current.bringToBack();
+    layer.addTo(map);
+    layer.bringToBack();
+    baseLayerRef.current = layer;
   }, [baseStyle]);
 
   // Live RainViewer Radar Overlay (Free, no API key)
@@ -243,6 +295,27 @@ export const LiveWindyWeatherMap: React.FC<LiveWindyWeatherMapProps> = ({
         provincesLive
       );
       const isSelected = prov.id === selectedProvince.id;
+      const color = metricColor(provinceMetric, temp, rain24h, windKmh);
+
+      // Choropleth disc around each province centre: a switchable data surface for the 34-unit layer.
+      const disc = L.circle([prov.lat, prov.lng], {
+        radius: 24000,
+        stroke: false,
+        fillColor: color,
+        fillOpacity: 0.38,
+        interactive: true
+      }).addTo(group);
+      disc.bindTooltip(
+        `<div style="font-size:11px;line-height:1.45">
+          <strong>${isEn ? prov.nameEn : prov.name}</strong><br/>
+          ${isEn ? 'Temp' : 'Nhiệt độ'}: <b>${temp}°C</b> · ${isEn ? 'Rain 24h' : 'Mưa 24h'}: <b>${rain24h} mm</b><br/>
+          ${isEn ? 'Wind' : 'Gió'}: <b>${windKmh} km/h</b>
+        </div>`,
+        { direction: 'top', offset: [0, -6] }
+      );
+      disc.on('click', () => {
+        onSelectProvince(prov);
+      });
 
       const badgeHtml = `
         <div style="
@@ -314,7 +387,7 @@ export const LiveWindyWeatherMap: React.FC<LiveWindyWeatherMapProps> = ({
         if (p) onSelectProvince(p);
       });
     });
-  }, [forecast, provincesLive, selectedProvince.id, showProvinces, isEn, onSelectProvince, baseStyle]);
+  }, [forecast, provincesLive, selectedProvince.id, showProvinces, isEn, onSelectProvince, baseStyle, provinceMetric]);
 
   // Render REAL Open-Meteo ECMWF Wind Vector Field across Vietnam & East Sea
   useEffect(() => {
@@ -361,8 +434,8 @@ export const LiveWindyWeatherMap: React.FC<LiveWindyWeatherMapProps> = ({
             <Radio className="h-4 w-4 text-blue-600" />
             <span>
               {isEn
-                ? 'Live Weather & Rain Radar Map (Open-Meteo ECMWF / RainViewer)'
-                : 'Bản Đồ Thời Tiết & Radar Mưa (Open-Meteo ECMWF / RainViewer)'}
+                ? 'Satellite, Terrain & Rain Radar Map (NASA GIBS / Open-Meteo / RainViewer)'
+                : 'Bản Đồ Vệ Tinh, Địa Hình & Radar Mưa (NASA GIBS / Open-Meteo / RainViewer)'}
             </span>
           </h2>
           <p className="text-xs text-slate-600 mt-0.5">
@@ -377,19 +450,32 @@ export const LiveWindyWeatherMap: React.FC<LiveWindyWeatherMapProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
-          {/* Base Map Mode: Clean / OSM */}
-          <button
-            type="button"
-            onClick={() => setBaseStyle(baseStyle === 'clean' ? 'osm' : 'clean')}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-800 cursor-pointer"
-          >
-            <Layers className="h-3.5 w-3.5" />
-            <span>
-              {baseStyle === 'clean'
-                ? (isEn ? 'Mode: OSM Streets' : 'Nền: Đường phố OSM')
-                : (isEn ? 'Mode: Clean Map' : 'Nền: Bản đồ Sạch')}
-            </span>
-          </button>
+          {/* Imagery / base-map view modes */}
+          <div className="inline-flex items-center rounded-lg border border-slate-300 bg-white p-0.5">
+            {(
+              [
+                { id: 'satellite' as const, vi: 'Vệ tinh', en: 'Satellite', Icon: Satellite },
+                { id: 'terrain' as const, vi: 'Địa hình', en: 'Terrain', Icon: Mountain },
+                { id: 'clean' as const, vi: 'Sạch', en: 'Clean', Icon: Layers },
+                { id: 'streets' as const, vi: 'Đường phố', en: 'Streets', Icon: MapIcon }
+              ]
+            ).map(({ id, vi, en, Icon }) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setBaseStyle(id)}
+                className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-bold transition-colors cursor-pointer ${
+                  baseStyle === id
+                    ? 'bg-slate-900 text-white shadow-xs'
+                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                }`}
+                title={isEn ? en : vi}
+              >
+                <Icon className="h-3 w-3" />
+                <span>{isEn ? en : vi}</span>
+              </button>
+            ))}
+          </div>
 
           <>
               <button
@@ -427,6 +513,59 @@ export const LiveWindyWeatherMap: React.FC<LiveWindyWeatherMapProps> = ({
           </>
         </div>
       </div>
+
+      {/* Province surface metric switcher + legend */}
+      {showProvinces && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-white px-4 py-2">
+          <div className="flex items-center gap-2">
+            <span className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wide text-slate-600">
+              <Thermometer className="h-3.5 w-3.5 text-slate-500" />
+              {isEn ? 'Province surface:' : 'Màu 34 tỉnh:'}
+            </span>
+            <div className="inline-flex items-center rounded-lg border border-slate-300 bg-white p-0.5">
+              {(
+                [
+                  { id: 'temp' as const, vi: 'Nhiệt độ', en: 'Temperature' },
+                  { id: 'rain' as const, vi: 'Mưa 24h', en: 'Rain 24h' },
+                  { id: 'wind' as const, vi: 'Gió', en: 'Wind' }
+                ]
+              ).map(({ id, vi, en }) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setProvinceMetric(id)}
+                  className={`rounded-md px-2 py-1 text-[11px] font-bold transition-colors cursor-pointer ${
+                    provinceMetric === id
+                      ? 'bg-blue-600 text-white shadow-xs'
+                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                  }`}
+                >
+                  {isEn ? en : vi}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 text-[10px] font-medium text-slate-500">
+            <span className="flex items-center gap-1">
+              <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: '#0284c7' }} />
+              {isEn ? 'low' : 'thấp'}
+            </span>
+            <span className="flex items-center gap-1">
+              <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: '#f59e0b' }} />
+              {isEn ? 'moderate' : 'trung bình'}
+            </span>
+            <span className="flex items-center gap-1">
+              <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: '#dc2626' }} />
+              {isEn ? 'high' : 'cao'}
+            </span>
+            <span className="hidden sm:inline text-slate-400">·</span>
+            <span className="hidden sm:inline">
+              {isEn ? 'Reference model values, not warnings' : 'Giá trị mô hình tham khảo, không phải cảnh báo'}
+            </span>
+          </div>
+        </div>
+      )}
 
       {/* Explicit Height Map Container */}
       <div className="relative w-full h-[540px] bg-slate-100">

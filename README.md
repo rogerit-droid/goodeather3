@@ -4,7 +4,7 @@ GoodEather is a bilingual (Vietnamese-first / English) weather **lookup and link
 
 ## What the app does and does not do
 
-- **Does:** let users look up model-reference weather values (temperature, rain, wind, AQI, marine values) and practical local information for Vietnam's 34 post-merger provinces/wards; provide outbound links to official sources.
+- **Does:** let users look up model-reference weather values (temperature, rain, wind, AQI, marine values) and practical local information for Vietnam's 34 post-merger provinces/wards; show a clearly-labelled early hazard watch digest (GDACS/USGS notifications + Open-Meteo model indicators); switch map imagery between administrative, NASA GIBS satellite, terrain, rain and temperature views; provide outbound links to official sources.
 - **Does not:** publish official forecasts, emergency dispatches, or disaster risk levels; scrape, copy, summarize, or re-display official bulletins; assert that a storm, tropical depression, or cold surge is or is not occurring.
 - Values shown are **model references only**, not official forecasts from any meteorological agency. For a visual forecast, open **Windy** (<https://www.windy.com/>); for official information, follow the competent authorities.
 - Global disaster information from GDACS and model visualizations are third-party references only, not national warnings.
@@ -27,7 +27,8 @@ GoodEather is a bilingual (Vietnamese-first / English) weather **lookup and link
 - **Open-Meteo** (ECMWF / GFS / ICON model output, CAMS air quality, Marine API) — model-reference values, not official forecasts. Attribution to Open-Meteo and the underlying model centres is retained in the UI and API payloads.
 - **OpenStreetMap / Nominatim** — geocoding and road-distance lookups where available.
 - **Windy** — outbound link only; the app does not embed a Windy iframe, scrape its data, or present it as an official warning.
-- **GDACS** — outbound link only; its content is not fetched, copied, summarized, or re-published.
+- **GDACS / USGS** — public-domain hazard notifications for the Vietnam / East Sea window are fetched server-side and displayed with source attribution, a link to the original report, and an explicit “not an official warning” disclaimer. GoodEather never rewrites them into its own warnings or risk levels.
+- **NASA EOSDIS GIBS** — public-domain satellite (VIIRS true colour) and ASTER relief imagery used as optional base layers and as the satellite backdrop of the 34-province vector map.
 - Official bulletins are not ingested. The app does not scrape, summarize, or re-display them.
 
 ## Firebase Authentication setup
@@ -73,7 +74,9 @@ Optional configuration placeholders are documented in `.env.example`. Firebase e
 - The app is positioned as a **lookup/link tool**, not a weather-forecast or disaster-warning service. A persistent disclaimer states that values are reference information, not official forecasts.
 - Donation/payment features, admin donation reconciliation, and SePay endpoints have been removed.
 - Self-generated storm, cold-surge, and synoptic status labels and official flood alarm levels have been removed or relabeled as model references.
-- Windy and GDACS are outbound links only; official bulletins are not ingested. Do not add scrapers, re-display, or AI summarization of official bulletins without reviewing Vietnamese meteorological law and licensing.
+- Windy remains an outbound link only. GDACS/USGS notifications are third-party public-domain content shown verbatim with attribution; official Vietnamese bulletins are not ingested. Do not add scrapers or AI summarization of official bulletins without reviewing Vietnamese meteorological law and licensing.
+- The early hazard watch panel (`/api/weather/hazards`) does not create alerts: it lists source notifications and raw Open-Meteo model indicators, each labelled as reference information.
+- The 34-province map offers five view modes (administrative, NASA GIBS satellite, terrain, rain, temperature); satellite and terrain modes use public-domain NASA GIBS imagery.
 - Public operation in Vietnam may require an ICP (Internet Content Provider) licence for a general electronic information page; assess this before making the site publicly available. A private/login-only mode reduces exposure but does not eliminate every obligation.
 - See `GOODEATHER_SOURCE_AUDIT.md` for the historical audit and the remaining open decisions.
 

@@ -8,6 +8,7 @@ import {
 import { generateForecastForDate } from './data/weatherData';
 import { Navbar } from './components/Navbar';
 import { ForecastQueryBar } from './components/ForecastQueryBar';
+import { HazardEarlyWarningPanel } from './components/HazardEarlyWarningPanel';
 import { WeatherDetailDashboard } from './components/WeatherDetailDashboard';
 import {
   LiveWindyWeatherMap,
@@ -520,19 +521,22 @@ export default function App() {
           lang={lang}
         />
 
-        {/* Tab 1: Exact Forecast, Real-Time Storm/Cold Surge Tracker, Smart Q&A & Local Utilities */}
+        {/* Tab 1: Exact Forecast, Hazard Watch, Smart Q&A & Local Utilities */}
         {activeTab === 'forecast' && (
-          <WeatherDetailDashboard
-            forecast={effectiveForecast}
-            station={selectedStation}
-            province={viewedProvince}
-            dateStr={viewedDate}
-            hour={viewedHour}
-            liveTelemetry={activeHourLiveTelemetry}
-            onQuickSelectHour={handleQuickSelectHour}
-            onSelectProvince={handleSelectProvince34}
-            lang={lang}
-          />
+          <div className="space-y-6 animate-fade-in">
+            <HazardEarlyWarningPanel lang={lang} />
+            <WeatherDetailDashboard
+              forecast={effectiveForecast}
+              station={selectedStation}
+              province={viewedProvince}
+              dateStr={viewedDate}
+              hour={viewedHour}
+              liveTelemetry={activeHourLiveTelemetry}
+              onQuickSelectHour={handleQuickSelectHour}
+              onSelectProvince={handleSelectProvince34}
+              lang={lang}
+            />
+          </div>
         )}
 
         {/* Tab 2: Live Windy-Style Free Map + 34-Province Graphic Switcher */}
@@ -547,7 +551,7 @@ export default function App() {
                     mapMode === 'live' ? 'bg-white text-slate-950 shadow-2xs' : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
-                  {lang === 'vi' ? 'Bản đồ thời tiết & radar mưa (ECMWF / OSM / RainViewer)' : 'Weather & Rain Radar Map (ECMWF / OSM / RainViewer)'}
+                  {lang === 'vi' ? 'Bản đồ vệ tinh, địa hình & radar (NASA GIBS / ECMWF)' : 'Satellite, Terrain & Radar Map (NASA GIBS / ECMWF)'}
                 </button>
                 <button
                   type="button"
@@ -556,7 +560,7 @@ export default function App() {
                     mapMode === 'graphic' ? 'bg-white text-slate-950 shadow-2xs' : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
-                  {lang === 'vi' ? 'Đồ họa 34 Tỉnh/Thành (SVG)' : '34-Province Vector Graphic'}
+                  {lang === 'vi' ? 'Đồ họa 34 Tỉnh/Thành (5 chế độ xem)' : '34-Province Graphic (5 view modes)'}
                 </button>
               </div>
             </div>
@@ -586,6 +590,7 @@ export default function App() {
               </div>
 
               <div className="lg:col-span-4 space-y-4">
+                <HazardEarlyWarningPanel lang={lang} variant="compact" />
                 {selectedStation && <StationInspector station={selectedStation} lang={lang} />}
                 <button
                   type="button"

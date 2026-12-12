@@ -464,6 +464,261 @@ app.get('/api/weather/provinces-live', async (req, res) => {
   }
 });
 
+// 7c. Early-warning digest for Vietnam & the East Sea.
+// Notifications come ONLY from third-party public-domain feeds (GDACS = European Commission/UN,
+// USGS = US Geological Survey) and are shown with attribution. Open-Meteo supplies model
+// indicators that are explicitly labelled as reference values, never as official warnings.
+const HAZARDS_DISCLAIMER = {
+  vi: 'Thông tin tham khảo tổng hợp từ nguồn bên thứ ba (GDACS, USGS) và chỉ báo mô hình Open-Meteo. Đây KHÔNG phải cảnh báo chính thức của cơ quan khí tượng hay cơ quan phòng chống thiên tai Việt Nam. Vui lòng theo dõi bản tin chính thức và mở Windy để xem dự báo trực quan.',
+  en: 'Reference digest of third-party sources (GDACS, USGS) and Open-Meteo model indicators. This is NOT an official warning from any meteorological or disaster-management agency. Follow official bulletins and open Windy for a visual forecast.'
+};
+
+const HAZARD_OUTLOOK_POINTS = [
+  { id: 'taybac', nameVi: 'Tây Bắc Bộ', nameEn: 'Northwest Vietnam', lat: 21.39, lng: 103.02 },
+  { id: 'dongbac', nameVi: 'Đông Bắc Bộ', nameEn: 'Northeast Vietnam', lat: 22.67, lng: 106.26 },
+  { id: 'dongbangbacbo', nameVi: 'Đồng bằng Bắc Bộ', nameEn: 'Red River Delta', lat: 21.03, lng: 105.85 },
+  { id: 'bactrungbo', nameVi: 'Bắc Trung Bộ', nameEn: 'North Central Coast', lat: 18.68, lng: 105.68 },
+  { id: 'namtrungbo', nameVi: 'Nam Trung Bộ', nameEn: 'South Central Coast', lat: 16.05, lng: 108.22 },
+  { id: 'taynguyen', nameVi: 'Tây Nguyên', nameEn: 'Central Highlands', lat: 13.98, lng: 108.0 },
+  { id: 'dongnambo', nameVi: 'Đông Nam Bộ', nameEn: 'Southeast Vietnam', lat: 10.82, lng: 106.63 },
+  { id: 'dbscl', nameVi: 'Đồng bằng sông Cửu Long', nameEn: 'Mekong Delta', lat: 10.03, lng: 105.78 },
+  { id: 'biendong', nameVi: 'Vùng biển Đông', nameEn: 'East Sea (South China Sea)', lat: 16.0, lng: 112.0 }
+];
+
+function hazardInVietnamWindow(lat: number | null, lng: number | null, eventType = ''): boolean {
+  if (lat === null || lng === null) return false;
+  // Tropical cyclones are tracked further east so systems still approaching the East Sea are visible.
+  if (eventType === 'TC') {
+    return lat >= 0 && lat <= 28 && lng >= 100 && lng <= 135;
+  }
+  return lat >= 4 && lat <= 24.5 && lng >= 99.5 && lng <= 120.5;
+}
+
+app.get(['/api/weather/hazards', '/api/weather/early-warnings'], async (req, res) => {
+  try {
+    const cached = getCached<any>('hazard-digest:v1');
+    if (cached) {
+      res.setHeader('Cache-Control', 'public, max-age=120, s-maxage=600, stale-while-revalidate=900');
+      return res.json(cached);
+    }
+
+    const now = new Date();
+    const from = new Date(now.getTime() - 14 * 86400000);
+    const isoDate = (d: Date) => d.toISOString().slice(0, 10);
+
+    const gdacsUrl =
+      'https://www.gdacs.org/gdacsapi/api/events/geteventlist/SEARCH' +
+      `?eventlist=TC;FL;DR;WF;EQ;VO&fromdate=${isoDate(from)}&todate=${isoDate(now)}` +
+      '&alertlevel=Green;Orange;Red';
+    const usgsUrl =
+      'https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson' +
+      `&starttime=${isoDate(from)}&minlatitude=4&maxlatitude=24.5` +
+      '&minlongitude=99.5&maxlongitude=120.5&minmagnitude=4&limit=20';
+    const outlookUrl =
+      'https://api.open-meteo.com/v1/forecast' +
+      `?latitude=${HAZARD_OUTLOOK_POINTS.map((p) => p.lat.toFixed(3)).join(',')}` +
+      `&longitude=${HAZARD_OUTLOOK_POINTS.map((p) => p.lng.toFixed(3)).join(',')}` +
+      '&daily=precipitation_sum,wind_gusts_10m_max,temperature_2m_max,temperature_2m_min' +
+      '&timezone=Asia%2FHo_Chi_Minh&forecast_days=5';
+
+    const [gdacsResult, usgsResult, outlookResult] = await Promise.allSettled([
+      fetch(gdacsUrl, {
+        signal: AbortSignal.timeout(12000),
+        headers: { 'User-Agent': 'GoodEather/1.4 (reference hazard digest)' }
+      }),
+      fetch(usgsUrl, { signal: AbortSignal.timeout(10000) }),
+      fetch(outlookUrl, { signal: AbortSignal.timeout(10000) })
+    ]);
+
+    const notifications: any[] = [];
+
+    if (gdacsResult.status === 'fulfilled' && gdacsResult.value.ok) {
+      const raw: any = await gdacsResult.value.json();
+      const features: any[] = Array.isArray(raw?.features) ? raw.features : [];
+      for (const feature of features) {
+        const props = feature?.properties || {};
+        const coords = Array.isArray(feature?.geometry?.coordinates) ? feature.geometry.coordinates : null;
+        const lng = coords && Number.isFinite(Number(coords[0])) ? Number(coords[0]) : null;
+        const lat = coords && Number.isFinite(Number(coords[1])) ? Number(coords[1]) : null;
+        const countryText = [
+          props.country,
+          props.countryonland,
+          Array.isArray(props.affectedcountries) ? props.affectedcountries.join(' ') : '',
+          props.name,
+          props.description
+        ]
+          .filter(Boolean)
+          .join(' ');
+        const mentionsVietnam = /viet\s*nam/i.test(countryText);
+        if (!hazardInVietnamWindow(lat, lng, String(props.eventtype || '')) && !mentionsVietnam) continue;
+
+        notifications.push({
+          id: `gdacs-${props.eventtype}-${props.eventid}-${props.episodeid}`,
+          source: 'GDACS',
+          type: String(props.eventtype || ''),
+          alertLevel: String(props.alertlevel || 'Green').toLowerCase(),
+          title: String(props.name || props.description || 'Hazard event'),
+          severityText: String(props.severitydata?.severitytext || ''),
+          fromDate: props.fromdate || null,
+          toDate: props.todate || null,
+          lat,
+          lng,
+          country: String(props.country || props.countryonland || ''),
+          isCurrent: String(props.iscurrent) === 'true',
+          url: props.url?.report || props.url?.details || 'https://www.gdacs.org/'
+        });
+      }
+    }
+
+    if (usgsResult.status === 'fulfilled' && usgsResult.value.ok) {
+      const raw: any = await usgsResult.value.json();
+      const features: any[] = Array.isArray(raw?.features) ? raw.features : [];
+      for (const feature of features) {
+        const props = feature?.properties || {};
+        const coords = Array.isArray(feature?.geometry?.coordinates) ? feature.geometry.coordinates : null;
+        const magnitude = Number(props.mag);
+        if (!Number.isFinite(magnitude) || magnitude < 4) continue;
+        const lat = coords && Number.isFinite(Number(coords[1])) ? Number(coords[1]) : null;
+        const lng = coords && Number.isFinite(Number(coords[0])) ? Number(coords[0]) : null;
+        if (!hazardInVietnamWindow(lat, lng)) continue;
+
+        // GDACS usually reports the same earthquake; skip near-duplicates.
+        const duplicate = notifications.some(
+          (item) =>
+            item.type === 'EQ' &&
+            typeof item.lat === 'number' &&
+            typeof item.lng === 'number' &&
+            lat !== null &&
+            lng !== null &&
+            Math.abs(item.lat - lat) < 0.6 &&
+            Math.abs(item.lng - lng) < 0.6
+        );
+        if (duplicate) continue;
+
+        notifications.push({
+          id: `usgs-${feature.id}`,
+          source: 'USGS',
+          type: 'EQ',
+          alertLevel: magnitude >= 6 ? 'red' : magnitude >= 5 ? 'orange' : 'green',
+          title: `M${magnitude.toFixed(1)} — ${props.place || 'Earthquake'}`,
+          severityText: `Magnitude ${magnitude.toFixed(1)}`,
+          fromDate: props.time ? new Date(Number(props.time)).toISOString() : null,
+          toDate: null,
+          lat,
+          lng,
+          country: '',
+          isCurrent: true,
+          url: props.url || 'https://earthquake.usgs.gov/earthquakes/map/'
+        });
+      }
+    }
+
+    const levelRank: Record<string, number> = { red: 3, orange: 2, green: 1 };
+    notifications.sort((a, b) => {
+      if (a.isCurrent !== b.isCurrent) return a.isCurrent ? -1 : 1;
+      const byLevel = (levelRank[b.alertLevel] || 0) - (levelRank[a.alertLevel] || 0);
+      if (byLevel !== 0) return byLevel;
+      return new Date(b.fromDate || 0).getTime() - new Date(a.fromDate || 0).getTime();
+    });
+
+    const outlook: any[] = [];
+    if (outlookResult.status === 'fulfilled' && outlookResult.value.ok) {
+      const raw: any = await outlookResult.value.json();
+      const list: any[] = Array.isArray(raw) ? raw : [raw];
+
+      HAZARD_OUTLOOK_POINTS.forEach((point, index) => {
+        const daily = list[index]?.daily;
+        if (!daily || !Array.isArray(daily.time) || daily.time.length === 0) return;
+
+        const rain: number[] = (daily.precipitation_sum || []).map((v: any) => Number(v) || 0);
+        const gust: number[] = (daily.wind_gusts_10m_max || []).map((v: any) => Number(v) || 0);
+        const tmax: number[] = (daily.temperature_2m_max || []).map((v: any) => Number(v) || 0);
+        const tmin: number[] = (daily.temperature_2m_min || []).map((v: any) => Number(v) || 0);
+        const dates: string[] = daily.time;
+
+        const indicators: any[] = [];
+        const nextThree = dates.slice(0, 3);
+
+        let rainiestIndex = 0;
+        for (let i = 1; i < nextThree.length; i += 1) {
+          if ((rain[i] || 0) > (rain[rainiestIndex] || 0)) rainiestIndex = i;
+        }
+        const maxRain3d = rain[rainiestIndex] || 0;
+        if (maxRain3d >= 50) {
+          indicators.push({ kind: 'rain', level: 'high', value: Math.round(maxRain3d), unit: 'mm', date: nextThree[rainiestIndex] });
+        } else if (maxRain3d >= 20) {
+          indicators.push({ kind: 'rain', level: 'watch', value: Math.round(maxRain3d), unit: 'mm', date: nextThree[rainiestIndex] });
+        }
+
+        const gustWindow = gust.slice(0, 3);
+        const maxGust = gustWindow.length ? Math.max(...gustWindow) : 0;
+        if (maxGust >= 89) {
+          indicators.push({ kind: 'wind', level: 'high', value: Math.round(maxGust), unit: 'km/h', date: nextThree[0] });
+        } else if (maxGust >= 62) {
+          indicators.push({ kind: 'wind', level: 'watch', value: Math.round(maxGust), unit: 'km/h', date: nextThree[0] });
+        }
+
+        const tempWindow = tmax.slice(0, 3);
+        const maxTemp = tempWindow.length ? Math.max(...tempWindow) : 0;
+        if (maxTemp >= 37) {
+          indicators.push({ kind: 'heat', level: 'high', value: Math.round(maxTemp), unit: '°C', date: nextThree[0] });
+        } else if (maxTemp >= 35) {
+          indicators.push({ kind: 'heat', level: 'watch', value: Math.round(maxTemp), unit: '°C', date: nextThree[0] });
+        }
+
+        const rain5d = rain.slice(0, 5).reduce((total, value) => total + value, 0);
+        if (rain5d <= 5 && maxTemp >= 33) {
+          indicators.push({ kind: 'dry', level: 'watch', value: Math.round(rain5d), unit: 'mm/5d', date: nextThree[0] });
+        }
+
+        const minTemp = tmin.length ? Math.min(...tmin.slice(0, 3)) : null;
+
+        outlook.push({
+          ...point,
+          isMarine: point.id === 'biendong',
+          indicators,
+          summary: {
+            maxRain3d: Math.round(maxRain3d),
+            maxGust3d: Math.round(maxGust),
+            maxTemp3d: Math.round(maxTemp),
+            minTemp3d: minTemp === null ? null : Math.round(minTemp),
+            rain5d: Math.round(rain5d)
+          }
+        });
+      });
+    }
+
+    const payload = {
+      fetchedAt: new Date().toISOString(),
+      windowDays: 14,
+      area: { nameVi: 'Việt Nam & Biển Đông', nameEn: 'Vietnam & the East Sea', minLat: 4, maxLat: 24.5, minLng: 99.5, maxLng: 120.5 },
+      notifications: notifications.slice(0, 16),
+      outlook,
+      disclaimer: HAZARDS_DISCLAIMER,
+      sources: [
+        { name: 'GDACS (EC/UN)', url: 'https://www.gdacs.org/', license: 'Public domain' },
+        { name: 'USGS Earthquake Hazards Program', url: 'https://earthquake.usgs.gov/', license: 'Public domain' },
+        { name: 'Open-Meteo (ECMWF/GFS/ICON models)', url: 'https://open-meteo.com/', license: 'CC BY 4.0 - model reference' }
+      ],
+      windReference: 'https://www.windy.com/?16.0,108.2,6'
+    };
+
+    setCached('hazard-digest:v1', payload, 10 * 60 * 1000);
+    res.setHeader('Cache-Control', 'public, max-age=120, s-maxage=600, stale-while-revalidate=900');
+    res.json(payload);
+  } catch (err: any) {
+    console.warn('Error in /api/weather/hazards:', err?.message);
+    res.status(502).json({
+      error: 'hazard_digest_unavailable',
+      disclaimer: HAZARDS_DISCLAIMER,
+      sources: [
+        { name: 'GDACS (EC/UN)', url: 'https://www.gdacs.org/' },
+        { name: 'USGS Earthquake Hazards Program', url: 'https://earthquake.usgs.gov/' }
+      ]
+    });
+  }
+});
+
 // Resolve a destination against OpenStreetMap and calculate a road route with OSRM.
 // Distances are never fabricated: if a precise OSM result is unavailable, return 404.
 const routeLookupCache = new Map<string, { expiresAt: number; payload: any }>();

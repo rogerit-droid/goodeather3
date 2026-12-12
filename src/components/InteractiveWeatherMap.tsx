@@ -2,18 +2,28 @@ import React, { useState } from 'react';
 import { StationForecast, DayForecast, Language } from '../types';
 import { 
   Layers, 
-  Wind, 
-  Droplets, 
-  Navigation,
+  Droplets,
   Info,
   Thermometer,
-  CloudRain,
-  Eye,
   CheckCircle2,
-  Sparkles
+  Mountain,
+  Satellite,
+  Map as MapIcon,
+  Palette
 } from 'lucide-react';
 import { UI_TEXT } from '../data/translations';
 import { PROVINCES_34_MAP, SOVEREIGN_ARCHIPELAGOS, ProvinceMapItem } from '../data/vietnam34MapData';
+import { VIETNAM_34_PROVINCES } from '../data/provinces34';
+
+type MapViewMode = 'admin' | 'satellite' | 'terrain' | 'rain' | 'temp';
+
+const GIBS_SATELLITE_SNAPSHOT =
+  'https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi' +
+  '?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap' +
+  '&LAYERS=VIIRS_SNPP_CorrectedReflectance_TrueColor&STYLES=&FORMAT=image/jpeg' +
+  '&CRS=EPSG:4326&BBOX=4,100,25,120&WIDTH=700&HEIGHT=1200';
+
+const ELEVATION_BY_ID = new Map(VIETNAM_34_PROVINCES.map((p) => [p.id, p.elevationM]));
 
 interface InteractiveWeatherMapProps {
   forecast: DayForecast;
@@ -32,9 +42,7 @@ export const InteractiveWeatherMap: React.FC<InteractiveWeatherMapProps> = ({
   onSelectProvinceId,
   lang = 'vi'
 }) => {
-  const [showRadar, setShowRadar] = useState(true);
-  const [showWind, setShowWind] = useState(false);
-  const [showSatellite, setShowSatellite] = useState(false);
+  const [viewMode, setViewMode] = useState<MapViewMode>('admin');
   const [showWeatherBadges, setShowWeatherBadges] = useState(true);
   const [hoveredProvince, setHoveredProvince] = useState<ProvinceMapItem | null>(null);
   const [regionFilter, setRegionFilter] = useState<'all' | 'north' | 'central' | 'south' | 'islands'>('all');
@@ -82,6 +90,119 @@ export const InteractiveWeatherMap: React.FC<InteractiveWeatherMapProps> = ({
     return p.region === regionFilter;
   });
 
+  const provinceVisual = (prov: ProvinceMapItem) => {
+    const station = getStationForProvince(prov.id);
+    const temp = station?.tempMax ?? 28;
+    const rain = station?.rainMm24h ?? 0;
+    const elevation = ELEVATION_BY_ID.get(prov.id) ?? 0;
+
+    if (viewMode === 'satellite') {
+      return { fill: 'rgba(255,255,255,0.10)', text: '#FFFFFF', stroke: 'rgba(255,255,255,0.85)' };
+    }
+    if (viewMode === 'terrain') {
+      const fill =
+        elevation >= 1200
+          ? '#8d6248'
+          : elevation >= 700
+          ? '#b98a5e'
+          : elevation >= 300
+          ? '#c9bd7c'
+          : elevation >= 100
+          ? '#9fc98a'
+          : '#b9dfa6';
+      return { fill, text: elevation >= 700 ? '#FFFFFF' : '#0f172a', stroke: 'rgba(255,255,255,0.85)' };
+    }
+    if (viewMode === 'rain') {
+      const fill =
+        rain >= 50 ? '#b91c1c' : rain >= 25 ? '#7c3aed' : rain >= 10 ? '#2563eb' : rain >= 1 ? '#60a5fa' : '#dbeafe';
+      return { fill, text: rain >= 10 ? '#FFFFFF' : '#0f172a', stroke: 'rgba(255,255,255,0.9)' };
+    }
+    if (viewMode === 'temp') {
+      const fill =
+        temp >= 35
+          ? '#dc2626'
+          : temp >= 31
+          ? '#f97316'
+          : temp >= 26
+          ? '#f59e0b'
+          : temp >= 20
+          ? '#10b981'
+          : temp >= 14
+          ? '#0284c7'
+          : '#1d4ed8';
+      return { fill, text: temp >= 31 || temp < 14 ? '#FFFFFF' : '#0f172a', stroke: 'rgba(255,255,255,0.9)' };
+    }
+    return { fill: prov.color, text: prov.textColor, stroke: '#ffffff' };
+  };
+
+  const isSatellite = viewMode === 'satellite';
+  const seaLabelColor = isSatellite ? '#dbeafe' : '#0369a1';
+
+  const viewModes: { id: MapViewMode; vi: string; en: string; Icon: typeof Layers }[] = [
+    { id: 'admin', vi: 'Hành chính', en: 'Administrative', Icon: Palette },
+    { id: 'satellite', vi: 'Vệ tinh', en: 'Satellite', Icon: Satellite },
+    { id: 'terrain', vi: 'Địa hình', en: 'Terrain', Icon: Mountain },
+    { id: 'rain', vi: 'Mưa 24h', en: 'Rain 24h', Icon: Droplets },
+    { id: 'temp', vi: 'Nhiệt độ', en: 'Temperature', Icon: Thermometer }
+  ];
+
+  const legend: { color: string; label: string }[] = (() => {
+    if (viewMode === 'satellite') {
+      return [
+        { color: '#0a1b2e', label: lang === 'vi' ? 'Ảnh NASA GIBS (VIIRS)' : 'NASA GIBS imagery (VIIRS)' },
+        { color: '#ffffff', label: lang === 'vi' ? 'Ranh giới 34 tỉnh/TP' : '34-province boundary' },
+        { color: '#fbbf24', label: lang === 'vi' ? 'Tỉnh đang chọn' : 'Selected province' }
+      ];
+    }
+    if (viewMode === 'terrain') {
+      return [
+        { color: '#b9dfa6', label: '< 100 m' },
+        { color: '#9fc98a', label: '100–300 m' },
+        { color: '#c9bd7c', label: '300–700 m' },
+        { color: '#b98a5e', label: '700–1200 m' },
+        { color: '#8d6248', label: '> 1200 m' },
+        { color: '#dc2626', label: lang === 'vi' ? 'Hoàng Sa & Trường Sa' : 'Paracel & Spratly' }
+      ];
+    }
+    if (viewMode === 'rain') {
+      return [
+        { color: '#dbeafe', label: '< 1 mm' },
+        { color: '#60a5fa', label: '1–10 mm' },
+        { color: '#2563eb', label: '10–25 mm' },
+        { color: '#7c3aed', label: '25–50 mm' },
+        { color: '#b91c1c', label: '> 50 mm' }
+      ];
+    }
+    if (viewMode === 'temp') {
+      return [
+        { color: '#1d4ed8', label: '< 14°C' },
+        { color: '#0284c7', label: '14–20°C' },
+        { color: '#10b981', label: '20–26°C' },
+        { color: '#f59e0b', label: '26–31°C' },
+        { color: '#f97316', label: '31–35°C' },
+        { color: '#dc2626', label: '≥ 35°C' }
+      ];
+    }
+    return [
+      { color: '#F5A623', label: lang === 'vi' ? 'Vàng cam' : 'Amber' },
+      { color: '#FF5722', label: lang === 'vi' ? 'Cam đỏ' : 'Orange red' },
+      { color: '#00BCD4', label: lang === 'vi' ? 'Xanh lơ' : 'Cyan' },
+      { color: '#1565C0', label: lang === 'vi' ? 'Xanh lam' : 'Royal blue' },
+      { color: '#DC2626', label: lang === 'vi' ? 'Hoàng Sa & Trường Sa' : 'Paracel & Spratly' }
+    ];
+  })();
+
+  const legendTitle =
+    viewMode === 'satellite'
+      ? lang === 'vi' ? 'Ảnh vệ tinh & ranh giới' : 'Satellite imagery & boundaries'
+      : viewMode === 'terrain'
+      ? lang === 'vi' ? 'Độ cao địa hình (m)' : 'Terrain elevation (m)'
+      : viewMode === 'rain'
+      ? lang === 'vi' ? 'Mưa 24 giờ (mm)' : '24-hour rainfall (mm)'
+      : viewMode === 'temp'
+      ? lang === 'vi' ? 'Nhiệt độ cao nhất (°C)' : 'Daily maximum temperature (°C)'
+      : lang === 'vi' ? 'Màu sắc 34 tỉnh thành' : '34-province colour key';
+
   return (
     <div className="relative rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-lg animate-fade-in transition-all">
       
@@ -94,33 +215,39 @@ export const InteractiveWeatherMap: React.FC<InteractiveWeatherMapProps> = ({
         </h2>
         <p className="text-xs font-medium text-slate-600 mt-0.5">
           {lang === 'vi' 
-            ? 'Tra cứu thời tiết GoodEather | Số liệu tham khảo từ mô hình Open-Meteo & liên kết bản đồ thời tiết Windy' 
-            : 'GoodEather weather lookup | Reference data from Open-Meteo models & Windy weather-map links'}
+            ? 'Tra cứu thời tiết GoodEather | Ranh giới 34 tỉnh/TP · nền ảnh vệ tinh NASA GIBS · số liệu tham khảo Open-Meteo' 
+            : 'GoodEather weather lookup | 34-province boundaries · NASA GIBS satellite imagery · Open-Meteo reference data'}
         </p>
       </div>
 
       {/* Map Control Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-slate-50/80 px-4 py-2.5 backdrop-blur-sm">
-        
-        {/* Region Filter Buttons */}
-        <div className="flex items-center rounded-lg bg-white p-0.5 border border-slate-300 shadow-xs">
-          {(['all', 'north', 'central', 'south', 'islands'] as const).map((reg) => (
-            <button
-              key={reg}
-              onClick={() => setRegionFilter(reg)}
-              className={`px-2.5 py-1 text-xs font-semibold rounded transition-colors ${
-                regionFilter === reg
-                  ? 'bg-blue-600 text-white shadow-xs'
-                  : 'text-slate-700 hover:text-slate-950 hover:bg-slate-100'
-              }`}
-            >
-              {t.regions[reg]}
-            </button>
-          ))}
-        </div>
+      <div className="space-y-2 border-b border-slate-200 bg-slate-50/80 px-4 py-2.5 backdrop-blur-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-slate-500">
+              <Layers className="h-3.5 w-3.5" />
+              {lang === 'vi' ? 'Chế độ xem' : 'View mode'}
+            </span>
+            <div className="flex flex-wrap items-center rounded-lg border border-slate-300 bg-white p-0.5 shadow-xs">
+              {viewModes.map(({ id, vi, en, Icon }) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setViewMode(id)}
+                  className={`flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-bold transition-colors ${
+                    viewMode === id
+                      ? 'bg-slate-900 text-white shadow-xs'
+                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-950'
+                  }`}
+                  title={lang === 'vi' ? vi : en}
+                >
+                  <Icon className="h-3 w-3" />
+                  <span>{lang === 'vi' ? vi : en}</span>
+                </button>
+              ))}
+            </div>
+          </div>
 
-        {/* Layer Toggles */}
-        <div className="flex items-center gap-1.5 flex-wrap">
           <button
             onClick={() => setShowWeatherBadges(!showWeatherBadges)}
             className={`flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold border transition-colors ${
@@ -128,50 +255,36 @@ export const InteractiveWeatherMap: React.FC<InteractiveWeatherMapProps> = ({
                 ? 'bg-blue-50 border-blue-300 text-blue-800'
                 : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-100'
             }`}
-            title="Bật/tắt nhiệt độ & thời tiết"
+            title={lang === 'vi' ? 'Bật/tắt nhãn nhiệt độ' : 'Toggle temperature badges'}
           >
             <Thermometer className="h-3.5 w-3.5 text-blue-600" />
-            <span>{lang === 'vi' ? 'Thời Tiết (°C)' : 'Weather (°C)'}</span>
+            <span>{lang === 'vi' ? 'Nhãn nhiệt độ' : 'Temp badges'}</span>
           </button>
+        </div>
 
-          <button
-            onClick={() => setShowRadar(!showRadar)}
-            className={`flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold border transition-colors ${
-              showRadar
-                ? 'bg-purple-50 border-purple-300 text-purple-800'
-                : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-100'
-            }`}
-            title="Vùng mây mưa phản hồi radar"
-          >
-            <Droplets className="h-3.5 w-3.5 text-purple-600" />
-            <span>Radar</span>
-          </button>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {/* Region Filter Buttons */}
+          <div className="flex items-center rounded-lg bg-white p-0.5 border border-slate-300 shadow-xs">
+            {(['all', 'north', 'central', 'south', 'islands'] as const).map((reg) => (
+              <button
+                key={reg}
+                onClick={() => setRegionFilter(reg)}
+                className={`px-2.5 py-1 text-xs font-semibold rounded transition-colors ${
+                  regionFilter === reg
+                    ? 'bg-blue-600 text-white shadow-xs'
+                    : 'text-slate-700 hover:text-slate-950 hover:bg-slate-100'
+                }`}
+              >
+                {t.regions[reg]}
+              </button>
+            ))}
+          </div>
 
-          <button
-            onClick={() => setShowWind(!showWind)}
-            className={`flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold border transition-colors ${
-              showWind
-                ? 'bg-cyan-50 border-cyan-300 text-cyan-800'
-                : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-100'
-            }`}
-            title="Đường dòng vector gió"
-          >
-            <Wind className="h-3.5 w-3.5 text-cyan-600" />
-            <span>{lang === 'vi' ? 'Gió' : 'Wind'}</span>
-          </button>
-
-          <button
-            onClick={() => setShowSatellite(!showSatellite)}
-            className={`flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold border transition-colors ${
-              showSatellite
-                ? 'bg-amber-50 border-amber-300 text-amber-800'
-                : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-100'
-            }`}
-            title="Ảnh mây đối lưu vệ tinh Himawari-9"
-          >
-            <Eye className="h-3.5 w-3.5 text-amber-600" />
-            <span>{lang === 'vi' ? 'Mây Vệ Tinh' : 'Satellite IR'}</span>
-          </button>
+          <span className="text-[10px] font-medium text-slate-500">
+            {lang === 'vi'
+              ? 'Bấm vào tỉnh để mở dự báo · di chuột để xem số liệu'
+              : 'Click a province to open its forecast · hover for details'}
+          </span>
         </div>
       </div>
 
@@ -183,146 +296,125 @@ export const InteractiveWeatherMap: React.FC<InteractiveWeatherMapProps> = ({
           style={{ minWidth: '450px' }}
         >
           <defs>
-            {/* Wind Vector Markers */}
-            <marker id="windArrowNeLight" markerWidth="8" markerHeight="8" refX="5" refY="3" orient="auto">
-              <path d="M0,0 L0,6 L7,3 z" fill="#0284c7" />
-            </marker>
-            <marker id="windArrowSwLight" markerWidth="8" markerHeight="8" refX="5" refY="3" orient="auto">
-              <path d="M0,0 L0,6 L7,3 z" fill="#059669" />
-            </marker>
+            {/* Sea / land background gradients */}
+            <linearGradient id="seaBase" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#f8fbff" />
+              <stop offset="100%" stopColor="#e3f0fa" />
+            </linearGradient>
+            <linearGradient id="seaSatellite" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#0a1b2e" />
+              <stop offset="100%" stopColor="#123a57" />
+            </linearGradient>
 
-            {/* Radar precipitation gradients */}
-            <radialGradient id="rainCoreCentralLight" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="#9333ea" stopOpacity="0.55" />
-              <stop offset="60%" stopColor="#c084fc" stopOpacity="0.35" />
-              <stop offset="100%" stopColor="#c084fc" stopOpacity="0" />
-            </radialGradient>
-            
-            <radialGradient id="rainCoreSouthLight" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="#ea580c" stopOpacity="0.5" />
-              <stop offset="70%" stopColor="#f97316" stopOpacity="0.25" />
-              <stop offset="100%" stopColor="#fb923c" stopOpacity="0" />
-            </radialGradient>
+            {/* Grain texture used by the terrain view */}
+            <filter id="terrainGrain" x="0" y="0" width="100%" height="100%">
+              <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="3" seed="11" stitchTiles="stitch" />
+              <feColorMatrix type="saturate" values="0" />
+            </filter>
+            <pattern id="landGrain" patternUnits="userSpaceOnUse" width="90" height="90">
+              <rect width="90" height="90" fill="#ffffff" />
+              <rect width="90" height="90" filter="url(#terrainGrain)" opacity="0.55" />
+            </pattern>
 
-            {/* Satellite convective cloud gradient */}
-            <radialGradient id="satelliteCloudLight" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="#64748b" stopOpacity="0.45" />
-              <stop offset="75%" stopColor="#94a3b8" stopOpacity="0.25" />
-              <stop offset="100%" stopColor="#cbd5e1" stopOpacity="0" />
-            </radialGradient>
+            <clipPath id="mapClip">
+              <rect x="0" y="0" width="700" height="1200" rx="6" />
+            </clipPath>
           </defs>
 
-          {/* Sea / Gulf Background Labeling */}
-          <g opacity="0.85">
-            <text x="440" y="270" fill="#0369a1" fontSize="13" fontWeight="800" letterSpacing="2" className="italic">
-              {lang === 'vi' ? 'VỊNH BẮC BỘ' : 'GULF OF TONKIN'}
-            </text>
-            <text x="460" y="660" fill="#0369a1" fontSize="17" fontWeight="900" letterSpacing="4" className="italic">
-              {lang === 'vi' ? 'BIỂN ĐÔNG' : 'EAST SEA (SOUTH CHINA SEA)'}
-            </text>
-            <text x="75" y="1035" fill="#0369a1" fontSize="12" fontWeight="800" letterSpacing="2" className="italic">
-              {lang === 'vi' ? 'VỊNH THÁI LAN' : 'GULF OF THAILAND'}
-            </text>
-          </g>
+          <g clipPath="url(#mapClip)">
+            {/* Background: live NASA GIBS imagery in satellite mode, clean chart elsewhere */}
+            <rect width="700" height="1200" fill={isSatellite ? 'url(#seaSatellite)' : 'url(#seaBase)'} />
+            {isSatellite && (
+              <>
+                <image
+                  href={GIBS_SATELLITE_SNAPSHOT}
+                  x="0"
+                  y="0"
+                  width="700"
+                  height="1200"
+                  preserveAspectRatio="xMidYMid slice"
+                  opacity="0.92"
+                />
+                <rect width="700" height="1200" fill="#07131f" opacity="0.22" />
+              </>
+            )}
 
-          {/* Satellite Convective Cloud Layer */}
-          {showSatellite && (
-            <g className="transition-opacity duration-500">
-              <ellipse cx="370" cy="500" rx="140" ry="75" fill="url(#satelliteCloudLight)" />
-              <ellipse cx="460" cy="540" rx="110" ry="65" fill="url(#satelliteCloudLight)" />
-              <ellipse cx="270" cy="980" rx="130" ry="60" fill="url(#satelliteCloudLight)" />
-              <ellipse cx="220" cy="160" rx="95" ry="45" fill="url(#satelliteCloudLight)" />
-              <text x="440" y="580" fill="#b91c1c" fontSize="10" fontWeight="700">
-                {lang === 'vi' ? 'Xoáy Mây Đối Lưu Biển Đông' : 'Convective Cloud Cluster'}
+            {/* Sea / Gulf Background Labeling */}
+            <g opacity="0.85">
+              <text x="440" y="270" fill={seaLabelColor} fontSize="13" fontWeight="800" letterSpacing="2" className="italic">
+                {lang === 'vi' ? 'VỊNH BẮC BỘ' : 'GULF OF TONKIN'}
+              </text>
+              <text x="460" y="660" fill={seaLabelColor} fontSize="17" fontWeight="900" letterSpacing="4" className="italic">
+                {lang === 'vi' ? 'BIỂN ĐÔNG' : 'EAST SEA (SOUTH CHINA SEA)'}
+              </text>
+              <text x="75" y="1035" fill={seaLabelColor} fontSize="12" fontWeight="800" letterSpacing="2" className="italic">
+                {lang === 'vi' ? 'VỊNH THÁI LAN' : 'GULF OF THAILAND'}
               </text>
             </g>
-          )}
 
-          {/* Rainfall Radar Isohyet Contours */}
-          {showRadar && (
-            <g className="transition-opacity duration-500">
-              {/* Central Vietnam Heavy Rain Zone */}
-              <ellipse cx="360" cy="520" rx="90" ry="60" fill="url(#rainCoreCentralLight)" />
-              <text x="320" y="470" fill="#7e22ce" fontSize="10" fontWeight="800">
-                {lang === 'vi' ? 'Tâm Mưa: 180-260mm' : 'Core Rain: 180-260mm'}
-              </text>
-              {/* Southern Convective Rain Zone */}
-              <ellipse cx="270" cy="990" rx="80" ry="50" fill="url(#rainCoreSouthLight)" />
-              <text x="235" y="935" fill="#c2410c" fontSize="10" fontWeight="800">
-                {lang === 'vi' ? 'Mưa Dông: 50-90mm' : 'Thunderstorms: 50-90mm'}
-              </text>
-            </g>
-          )}
+            {/* 34 ADMINISTRATIVE PROVINCE POLYGONS */}
+            <g id="provinces-layer">
+              {filteredProvinces.map((prov) => {
+                const selected = isProvinceSelected(prov.id);
+                const isHovered = hoveredProvince?.id === prov.id;
+                const visual = provinceVisual(prov);
 
-          {/* Wind Streamline Vectors */}
-          {showWind && (
-            <g className="transition-opacity duration-500">
-              <path d="M 500 230 L 370 280" stroke="#0284c7" strokeWidth="2.5" markerEnd="url(#windArrowNeLight)" />
-              <path d="M 520 320 L 390 370" stroke="#0284c7" strokeWidth="2.5" markerEnd="url(#windArrowNeLight)" />
-              <path d="M 500 420 L 375 460" stroke="#0284c7" strokeWidth="2.5" markerEnd="url(#windArrowNeLight)" />
-              <text x="470" y="275" fill="#0369a1" fontSize="10" fontWeight="700">
-                {lang === 'vi' ? 'Gió Đông Bắc Cấp 5-6' : 'NE Monsoon F5-6'}
-              </text>
-
-              <path d="M 120 1080 L 220 1010" stroke="#059669" strokeWidth="2.5" markerEnd="url(#windArrowSwLight)" />
-              <path d="M 150 1020 L 250 960" stroke="#059669" strokeWidth="2.5" markerEnd="url(#windArrowSwLight)" />
-              <text x="130" y="1110" fill="#047857" fontSize="10" fontWeight="700">
-                {lang === 'vi' ? 'Gió Tây Nam Cấp 4-5' : 'SW Monsoon F4-5'}
-              </text>
-            </g>
-          )}
-
-          {/* 34 ADMINISTRATIVE PROVINCE POLYGONS */}
-          <g id="provinces-layer">
-            {filteredProvinces.map((prov) => {
-              const selected = isProvinceSelected(prov.id);
-              const isHovered = hoveredProvince?.id === prov.id;
-
-              return (
-                <g 
-                  key={prov.id}
-                  className="cursor-pointer transition-all duration-150"
-                  onClick={() => handleProvinceClick(prov)}
-                  onMouseEnter={() => setHoveredProvince(prov)}
-                  onMouseLeave={() => setHoveredProvince(null)}
-                >
-                  {/* Province Path Polygon */}
-                  <path
-                    d={prov.path}
-                    fill={prov.color}
-                    stroke={selected ? '#2563eb' : '#ffffff'}
-                    strokeWidth={selected ? 3 : 1.5}
-                    strokeLinejoin="round"
-                    className={`transition-all duration-200 ${
-                      isHovered ? 'filter brightness-110 drop-shadow-md' : ''
-                    }`}
-                  />
-
-                  {/* Highlight outline glow if selected */}
-                  {selected && (
+                return (
+                  <g
+                    key={prov.id}
+                    className="cursor-pointer transition-all duration-150"
+                    onClick={() => handleProvinceClick(prov)}
+                    onMouseEnter={() => setHoveredProvince(prov)}
+                    onMouseLeave={() => setHoveredProvince(null)}
+                  >
+                    {/* Province Path Polygon */}
                     <path
                       d={prov.path}
-                      fill="none"
-                      stroke="#f59e0b"
-                      strokeWidth="2"
-                      strokeDasharray="4,3"
-                      className="animate-pulse"
+                      fill={visual.fill}
+                      stroke={selected ? '#fbbf24' : visual.stroke}
+                      strokeWidth={selected ? 3 : 1.5}
+                      strokeLinejoin="round"
+                      className={`transition-all duration-200 ${
+                        isHovered ? 'filter brightness-110 drop-shadow-md' : ''
+                      }`}
                     />
-                  )}
 
-                  {/* Province Name Label */}
-                  <text
-                    x={prov.labelX}
-                    y={prov.labelY}
-                    fill={prov.textColor}
-                    fontSize={prov.id === 'hanoi' || prov.id === 'hochiminh' ? '12' : '10'}
-                    fontWeight="800"
-                    textAnchor="middle"
-                    className="pointer-events-none select-none tracking-tight drop-shadow-xs"
-                    style={{ textShadow: prov.textColor === '#FFFFFF' ? '0 1px 2px rgba(0,0,0,0.5)' : 'none' }}
-                  >
-                    {prov.name}
-                  </text>
+                    {/* Terrain relief grain clipped to the province shape */}
+                    {viewMode === 'terrain' && (
+                      <path
+                        d={prov.path}
+                        fill="url(#landGrain)"
+                        opacity="0.35"
+                        style={{ mixBlendMode: 'multiply' }}
+                        className="pointer-events-none"
+                      />
+                    )}
+
+                    {/* Highlight outline glow if selected */}
+                    {selected && (
+                      <path
+                        d={prov.path}
+                        fill="none"
+                        stroke="#fbbf24"
+                        strokeWidth="2"
+                        strokeDasharray="4,3"
+                        className="animate-pulse"
+                      />
+                    )}
+
+                    {/* Province Name Label */}
+                    <text
+                      x={prov.labelX}
+                      y={prov.labelY}
+                      fill={visual.text}
+                      fontSize={prov.id === 'hanoi' || prov.id === 'hochiminh' ? '12' : '10'}
+                      fontWeight="800"
+                      textAnchor="middle"
+                      className="pointer-events-none select-none tracking-tight drop-shadow-xs"
+                      style={{ textShadow: visual.text === '#FFFFFF' ? '0 1px 2px rgba(0,0,0,0.55)' : 'none' }}
+                    >
+                      {prov.name}
+                    </text>
 
                   {/* City Center Dots from Benchmark Map */}
                   {prov.cities.map((city, idx) => (
@@ -350,11 +442,11 @@ export const InteractiveWeatherMap: React.FC<InteractiveWeatherMapProps> = ({
                       <text
                         x="7"
                         y="3"
-                        fill="#000000"
+                        fill={isSatellite ? '#f8fafc' : '#000000'}
                         fontSize="8.5"
                         fontWeight={city.isCapital ? '800' : '600'}
                         className="select-none filter drop-shadow-xs"
-                        style={{ textShadow: '0 0 3px #ffffff, 0 0 3px #ffffff' }}
+                        style={{ textShadow: isSatellite ? '0 0 3px #0f172a, 0 0 3px #0f172a' : '0 0 3px #ffffff, 0 0 3px #ffffff' }}
                       >
                         {city.name}
                       </text>
@@ -474,6 +566,7 @@ export const InteractiveWeatherMap: React.FC<InteractiveWeatherMapProps> = ({
               })}
             </g>
           )}
+          </g>
         </svg>
 
         {/* Hover Tooltip Overlay in Clean Light Theme */}
@@ -528,33 +621,19 @@ export const InteractiveWeatherMap: React.FC<InteractiveWeatherMapProps> = ({
           );
         })()}
 
-        {/* Map Legend Overlay in Light Theme */}
-        <div className="absolute bottom-4 left-4 rounded-xl border border-slate-200 bg-white/95 p-3 backdrop-blur-md text-[11px] space-y-1.5 shadow-md max-w-[210px]">
+        {/* Map Legend Overlay — changes with the active view mode */}
+        <div className="absolute bottom-4 left-4 rounded-xl border border-slate-200 bg-white/95 p-3 backdrop-blur-md text-[11px] space-y-1.5 shadow-md max-w-[230px]">
           <p className="font-bold text-slate-900 flex items-center gap-1.5 border-b border-slate-200 pb-1">
             <Layers className="h-3.5 w-3.5 text-blue-600" />
-            <span>Màu Sắc 34 Tỉnh Thành</span>
+            <span>{legendTitle}</span>
           </p>
           <div className="grid grid-cols-2 gap-1 text-[10px]">
-            <div className="flex items-center gap-1.5">
-              <span className="h-3 w-3 rounded-xs" style={{ backgroundColor: '#F5A623' }} />
-              <span className="text-slate-700">Vàng Cam</span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <span className="h-3 w-3 rounded-xs" style={{ backgroundColor: '#FF5722' }} />
-              <span className="text-slate-700">Cam Đỏ</span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <span className="h-3 w-3 rounded-xs" style={{ backgroundColor: '#00BCD4' }} />
-              <span className="text-slate-700">Xanh Lơ</span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <span className="h-3 w-3 rounded-xs" style={{ backgroundColor: '#1565C0' }} />
-              <span className="text-slate-700">Xanh Lam</span>
-            </div>
-            <div className="flex items-center gap-1.5 col-span-2">
-              <span className="h-3 w-3 rounded-xs" style={{ backgroundColor: '#DC2626' }} />
-              <span className="text-slate-700 font-bold">Hoàng Sa & Trường Sa</span>
-            </div>
+            {legend.map((item) => (
+              <div key={`${item.color}-${item.label}`} className="flex items-center gap-1.5">
+                <span className="h-3 w-3 rounded-xs border border-slate-300" style={{ backgroundColor: item.color }} />
+                <span className="text-slate-700">{item.label}</span>
+              </div>
+            ))}
           </div>
         </div>
 
@@ -571,9 +650,15 @@ export const InteractiveWeatherMap: React.FC<InteractiveWeatherMapProps> = ({
       </div>
 
       {/* Footer Banner of Map */}
-      <div className="border-t border-slate-200 bg-slate-50 px-4 py-2 text-center text-xs text-slate-600 flex flex-wrap items-center justify-between gap-2">
-        <span>34 Đơn vị Hành chính Cấp Tỉnh Thành (Tích hợp Hoàng Sa & Trường Sa)</span>
-        <span className="font-semibold text-slate-800">Bản quyền thiết kế đồ họa: Roger Chen</span>
+      <div className="border-t border-slate-200 bg-slate-50 px-4 py-2 text-xs text-slate-600 flex flex-wrap items-center justify-between gap-2">
+        <span>
+          {lang === 'vi'
+            ? '34 đơn vị hành chính cấp tỉnh (tích hợp Hoàng Sa & Trường Sa) · ảnh nền vệ tinh NASA GIBS (public domain)'
+            : '34 provincial administrative units (incl. Paracel & Spratly) · NASA GIBS satellite backdrop (public domain)'}
+        </span>
+        <span className="font-semibold text-slate-800">
+          {lang === 'vi' ? 'Bản quyền thiết kế đồ họa: Roger Chen' : 'Graphic design: Roger Chen'}
+        </span>
       </div>
 
     </div>
