@@ -1,0 +1,211 @@
+{
+  "version": "1.0",
+  "noteVi": "Ảnh nền minh họa được tạo bằng AI theo chủ đề cảnh quan vùng miền; không phải ảnh tư liệu xác thực của từng địa danh.",
+  "noteEn": "AI-generated regional landscape illustrations; not documentary photographs of exact landmarks.",
+  "provinces": [
+    {
+      "id": "tuyenquang",
+      "name": "Tuyên Quang",
+      "image": "/location-backgrounds/provinces/tuyenquang.webp",
+      "kind": "AI-generated illustrative landscape"
+    },
+    {
+      "id": "caobang",
+      "name": "Cao Bằng",
+      "image": "/location-backgrounds/provinces/caobang.webp",
+      "kind": "AI-generated illustrative landscape"
+    },
+    {
+      "id": "laichau",
+      "name": "Lai Châu",
+      "image": "/location-backgrounds/provinces/laichau.webp",
+      "kind": "AI-generated illustrative landscape"
+    },
+    {
+      "id": "laocai",
+      "name": "Lào Cai",
+      "image": "/location-backgrounds/provinces/laocai.webp",
+      "kind": "AI-generated illustrative landscape"
+    },
+    {
+      "id": "thainguyen",
+      "name": "Thái Nguyên",
+      "image": "/location-backgrounds/provinces/thainguyen.webp",
+      "kind": "AI-generated illustrative landscape"
+    },
+    {
+      "id": "dienbien",
+      "name": "Điện Biên",
+      "image": "/location-backgrounds/provinces/dienbien.webp",
+      "kind": "AI-generated illustrative landscape"
+    },
+    {
+      "id": "langson",
+      "name": "Lạng Sơn",
+      "image": "/location-backgrounds/provinces/langson.webp",
+      "kind": "AI-generated illustrative landscape"
+    },
+    {
+      "id": "sonla",
+      "name": "Sơn La",
+      "image": "/location-backgrounds/provinces/sonla.webp",
+      "kind": "AI-generated illustrative landscape"
+    },
+    {
+      "id": "phutho",
+      "name": "Phú Thọ",
+      "image": "/location-backgrounds/provinces/phutho.webp",
+      "kind": "AI-generated illustrative landscape"
+    },
+    {
+      "id": "bacninh",
+      "name": "TP. Bắc Ninh",
+      "image": "/location-backgrounds/provinces/bacninh.webp",
+      "kind": "AI-generated illustrative landscape"
+    },
+    {
+      "id": "quangninh",
+      "name": "TP. Quảng Ninh",
+      "image": "/location-backgrounds/provinces/quangninh.webp",
+      "kind": "AI-generated illustrative landscape"
+    },
+    {
+      "id": "hanoi",
+      "name": "TP. Hà Nội",
+      "image": "/location-backgrounds/provinces/hanoi.webp",
+      "kind": "AI-generated illustrative landscape"
+    },
+    {
+      "id": "haiphong",
+      "name": "TP. Hải Phòng",
+      "image": "/location-backgrounds/provinces/haiphong.webp",
+      "kind": "AI-generated illustrative landscape"
+    },
+    {
+      "id": "hungyen",
+      "name": "Hưng Yên",
+      "image": "/location-backgrounds/provinces/hungyen.webp",
+      "kind": "AI-generated illustrative landscape"
+    },
+    {
+      "id": "ninhbinh",
+      "name": "Ninh Bình",
+      "image": "/location-backgrounds/provinces/ninhbinh.webp",
+      "kind": "AI-generated illustrative landscape"
+    },
+    {
+      "id": "thanhhoa",
+      "name": "Thanh Hóa",
+      "image": "/location-backgrounds/provinces/thanhhoa.webp",
+      "kind": "AI-generated illustrative landscape"
+    },
+    {
+      "id": "nghean",
+      "name": "Nghệ An",
+      "image": "/location-backgrounds/provinces/nghean.webp",
+      "kind": "AI-generated illustrative landscape"
+    },
+    {
+      "id": "hatinh",
+      "name": "Hà Tĩnh",
+      "image": "/location-backgrounds/provinces/hatinh.webp",
+      "kind": "AI-generated illustrative landscape"
+    },
+    {
+      "id": "quangtri",
+      "name": "Quảng Trị",
+      "image": "/location-backgrounds/provinces/quangtri.webp",
+      "kind": "AI-generated illustrative landscape"
+    },
+    {
+      "id": "hue",
+      "name": "TP. Huế",
+      "image": "/location-backgrounds/provinces/hue.webp",
+      "kind": "AI-generated illustrative landscape"
+    },
+    {
+      "id": "danang",
+      "name": "TP. Đà Nẵng",
+      "image": "/location-backgrounds/provinces/danang.webp",
+      "kind": "AI-generated illustrative landscape"
+    },
+    {
+      "id": "quangngai",
+      "name": "Quảng Ngãi",
+      "image": "/location-backgrounds/provinces/quangngai.webp",
+      "kind": "AI-generated illustrative landscape"
+    },
+    {
+      "id": "gialai",
+      "name": "Gia Lai",
+      "image": "/location-backgrounds/provinces/gialai.webp",
+      "kind": "AI-generated illustrative landscape"
+    },
+    {
+      "id": "daklak",
+      "name": "Đắk Lắk",
+      "image": "/location-backgrounds/provinces/daklak.webp",
+      "kind": "AI-generated illustrative landscape"
+    },
+    {
+      "id": "khanhhoa",
+      "name": "Khánh Hòa",
+      "image": "/location-backgrounds/provinces/khanhhoa.webp",
+      "kind": "AI-generated illustrative landscape"
+    },
+    {
+      "id": "lamdong",
+      "name": "Lâm Đồng",
+      "image": "/location-backgrounds/provinces/lamdong.webp",
+      "kind": "AI-generated illustrative landscape"
+    },
+    {
+      "id": "dongnai",
+      "name": "TP. Đồng Nai",
+      "image": "/location-backgrounds/provinces/dongnai.webp",
+      "kind": "AI-generated illustrative landscape"
+    },
+    {
+      "id": "hochiminh",
+      "name": "TP. Hồ Chí Minh",
+      "image": "/location-backgrounds/provinces/hochiminh.webp",
+      "kind": "AI-generated illustrative landscape"
+    },
+    {
+      "id": "tayninh",
+      "name": "Tây Ninh",
+      "image": "/location-backgrounds/provinces/tayninh.webp",
+      "kind": "AI-generated illustrative landscape"
+    },
+    {
+      "id": "dongthap",
+      "name": "Đồng Tháp",
+      "image": "/location-backgrounds/provinces/dongthap.webp",
+      "kind": "AI-generated illustrative landscape"
+    },
+    {
+      "id": "angiang",
+      "name": "An Giang",
+      "image": "/location-backgrounds/provinces/angiang.webp",
+      "kind": "AI-generated illustrative landscape"
+    },
+    {
+      "id": "vinhlong",
+      "name": "Vĩnh Long",
+      "image": "/location-backgrounds/provinces/vinhlong.webp",
+      "kind": "AI-generated illustrative landscape"
+    },
+    {
+      "id": "cantho",
+      "name": "TP. Cần Thơ",
+      "image": "/location-backgrounds/provinces/cantho.webp",
+      "kind": "AI-generated illustrative landscape"
+    },
+    {
+      "id": "camau",
+      "name": "Cà Mau",
+      "image": "/location-backgrounds/provinces/camau.webp",
+      "kind": "AI-generated illustrative landscape"
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "id": "/",
+  "name": "GoodEather — Tra cứu thời tiết & liên kết bản đồ thời tiết",
+  "short_name": "GoodEather",
+  "description": "Công cụ tra cứu thời tiết và tổng hợp liên kết cho Việt Nam: số liệu tham khảo từ mô hình Open-Meteo và liên kết bản đồ thời tiết Windy. Không phát hành dự báo hay cảnh báo thiên tai chính thức; số liệu chỉ là thông tin tham khảo.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#020617",
+  "theme_color": "#020617",
+  "categories": ["weather", "utilities", "productivity"],
+  "icons": [
+    {
+      "src": "/pwa-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icon.svg",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

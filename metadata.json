@@ -1,6 +1,6 @@
 {
-  "name": "GoodWeather VN",
-  "description": "Ứng dụng thời tiết và chất lượng không khí Việt Nam với giao diện hình ảnh nghệ thuật theo thời tiết thực tế.",
+  "name": "GoodEather — Tra cứu thời tiết & liên kết bản đồ thời tiết",
+  "description": "Công cụ tra cứu thời tiết và tổng hợp liên kết cho Việt Nam: số liệu tham khảo từ mô hình Open-Meteo (ECMWF/GFS/CAMS) kèm liên kết bản đồ thời tiết Windy. Trang không phát hành dự báo hay cảnh báo thiên tai chính thức; số liệu chỉ là thông tin tham khảo, không phải dự báo chính thức của cơ quan khí tượng. Phát triển bởi Roger Chen.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
