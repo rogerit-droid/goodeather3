@@ -122,6 +122,10 @@ lookup/link tool.
 - The production JS bundle contains no NCHMF/donation/SePay/storm-feed/
   Windy-iframe strings and does contain the Windy link and reference-only
   disclaimer.
-- The Vercel project is connected to a private/404 GitHub repository, which has
-  **not** been updated. A Git-triggered rebuild would restore the old code until
-  that repository is updated with this source.
+- The source has been pushed to `rogerit-droid/goodeather3` (commit `f396ac0`),
+  replacing the old Android-root layout.
+- The Vercel project is still connected to the separate private/404 repository
+  `tranthanh071990qt-sketch/GoodEather-v3.2.1-Weather-Forecast-Vercel-Fix`,
+  which has **not** been updated. A Git-triggered rebuild would restore the old
+  code until Vercel is re-pointed at `goodeather3` or the Git integration is
+  disconnected.

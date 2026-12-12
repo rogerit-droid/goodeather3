@@ -24,12 +24,13 @@ serves the built site from `public/`.
 
 ## Replace the GitHub repository contents
 
-The Vercel project is connected to a GitHub repository. Check **Settings → Git**
-in the Vercel dashboard; the connected repo currently shown by the CLI is
+The public repository `https://github.com/rogerit-droid/goodeather3.git` has
+been updated with this web-app source (commit `f396ac0`, 2026-12-12); the old
+Android root + web-app ZIP are gone. The Vercel project, however, is still
+connected to a different repository, shown by the CLI as
 `tranthanh071990qt-sketch/GoodEather-v3.2.1-Weather-Forecast-Vercel-Fix`
-(it may be private). The public repository
-`https://github.com/rogerit-droid/goodeather3.git` still contains the old
-Android root + web-app ZIP and must also be replaced if you deploy from it.
+(it may be private/404). Re-point **Settings → Git** at `goodeather3`, or
+disconnect Git, before relying on Git-triggered builds.
 
 If Git is available:
 
@@ -55,9 +56,11 @@ Do not upload `node_modules/`, `.vercel/`, `.env.local`, or `dist/`; the built
 
 > A direct `vercel deploy --prod` was already run from this folder on
 > 2026-12-12 (deployment `dpl_aXw4yExnydMjACFW6VgEyRMDQKoa`) and aliased to
-> `https://goodeathervn.vercel.app`. Until the connected Git repository is
-> updated, a Git-triggered rebuild would restore the old code (including removed
-> donation and warning features).
+> `https://goodeathervn.vercel.app`. The source is pushed to
+> `rogerit-droid/goodeather3` (commit `f396ac0`), but the Vercel project is
+> still linked to the old private repository; until it is re-pointed or Git is
+> disconnected, a Git-triggered rebuild would restore the old code (including
+> removed donation and warning features).
 
 ## Redeploy on Vercel
 

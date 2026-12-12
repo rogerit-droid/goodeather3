@@ -54,15 +54,18 @@ Implemented:
   (2026-12-12, deployment `dpl_aXw4yExnydMjACFW6VgEyRMDQKoa`) and aliased to
   `https://goodeathervn.vercel.app`. Production endpoints and the served bundle
   were re-verified.
-- A corrected GitHub repository snapshot was prepared locally, but it has
-  **not** been pushed because this machine has no stored GitHub credentials.
-  A Git-triggered rebuild would restore the old code until the repository is
-  updated.
+- The public repository `rogerit-droid/goodeather3` **has been updated**
+  (2026-12-12, commit `f396ac0`, remote `main` matches local HEAD). The earlier
+  Android-root layout and old ZIP were replaced with the web app source.
+- The Vercel project itself is still linked to the separate private
+  `tranthanh071990qt-sketch/GoodEather-v3.2.1-Weather-Forecast-Vercel-Fix`
+  repository. Re-point Vercel at `goodeather3` (or disconnect Git) in the
+  Vercel dashboard so a Git-triggered rebuild cannot restore the old code.
 
 ## Not yet done / requires action
 
-- Update the connected GitHub repository (or disconnect Git) so a Git-triggered
-  rebuild cannot restore the old code.
+- Re-point the Vercel Git integration at `rogerit-droid/goodeather3` (or
+  disconnect Git) so a Git-triggered rebuild cannot restore the old code.
 - Public operation in Vietnam may require an ICP licence for a general
   electronic information page. Decide between public operation (with licence
   assessment) and private/login-only mode. A private mode lowers exposure but
