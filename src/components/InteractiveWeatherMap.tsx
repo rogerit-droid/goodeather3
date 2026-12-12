@@ -21,7 +21,7 @@ const GIBS_SATELLITE_SNAPSHOT =
   'https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi' +
   '?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap' +
   '&LAYERS=BlueMarble_ShadedRelief_Bathymetry&STYLES=&FORMAT=image/jpeg' +
-  '&CRS=EPSG:4326&BBOX=8.4,102.15,23.45,111.95&WIDTH=700&HEIGHT=1200';
+  '&CRS=EPSG:4326&BBOX=7.2,101.95,24.15,112.45&WIDTH=700&HEIGHT=1200';
 
 const ELEVATION_BY_ID = new Map(VIETNAM_34_PROVINCES.map((p) => [p.id, p.elevationM]));
 
